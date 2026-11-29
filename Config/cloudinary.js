@@ -1,5 +1,5 @@
 const cloudinary = require('cloudinary').v2
-require('dotenv').config()
+const dotenv = require('dotenv').config()
 
 cloudinary.config({
     cloud_name: process.env.CLOUD_NAME,
@@ -7,4 +7,4 @@ cloudinary.config({
     api_secret: process.env.CLOUD_API_SECRET
 })
 
-module.exports = cloudinary
+module.exports = cloudinary;

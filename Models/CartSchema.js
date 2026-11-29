@@ -13,7 +13,7 @@ const CartSchema = new Schema(
       {
         product: {
           type: Schema.Types.ObjectId,
-          ref: "ProductListing", // Corrected reference model name
+          ref: "Product", // Corrected reference model name
           required: true,
         },
         quantity: {

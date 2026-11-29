@@ -22,9 +22,13 @@ app.use("/product", product_router);
 app.use("/cart", cart_router);
 app.use("/api", msg_router);
 
-// Connect to the database before starting the server
-ConnectDB();
-
-app.listen(PORT, () => {
-    console.log(`App is running on ${PORT}`);
-});
+(async () => {
+    try {
+        await ConnectDB();
+        app.listen(PORT, () => {
+            console.log(`App is running on ${PORT}`);
+        });
+    } catch (error) {
+        console.error('Failed to start server:', error);
+    }
+})();

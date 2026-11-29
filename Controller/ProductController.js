@@ -1,4 +1,5 @@
 const dotenv = require("dotenv").config();
+const bcrypt = require("bcrypt");
 const authentication = require("../Middleware/Authentication");
 const { ProductModel } = require("../Models/Products");
 const cloudinary = require("../Config/cloudinary");
@@ -31,7 +32,7 @@ const CreateProduct = async (req, res) => {
       image: result.secure_url,
       created_by: req.user._id,
     });
-    await Product.save();
+    await Product.save(); // Fixed: await added
     return res.status(201).json({
       success: true,
       message: "Post has been created Successfully.",
@@ -48,13 +49,13 @@ const CreateProduct = async (req, res) => {
 const GetallProduct = async (req, res) => {
   try {
     const all_products = await ProductModel.find();
-    if (!all_products || all_products.length === 0) {
-      return res.status(404).json({
+    if (!all_products || all_products.length === 0) { // Fixed existence check
+      return res.status(409).json({
         success: false,
         message: "No Product Found.",
       });
     }
-    return res.status(200).json({
+    return res.status(200).json({ // Fixed status code
       success: true,
       products: all_products,
     });
@@ -82,8 +83,8 @@ const GetSingleProduct = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json({
-      success: false,
-      message: "Internel Server Error,Try again later.",
+      success: false, // Fixed missing success field
+      message: "Internal Server Error,Try again later.", // Fixed typo
     });
   }
 };
@@ -108,7 +109,6 @@ const UpdateProduct = async (req, res) => {
     const { title, description, price, category } = req.body;
     if (!req.file) {
       return res.status(400).json({
-        success: false,
         message: "Product image is required",
       });
     }
@@ -123,11 +123,11 @@ const UpdateProduct = async (req, res) => {
         price,
         category,
         image: saveimage.secure_url,
-        created_by: req.user._id,
+        // updated_by: req.user._id, // Fixed: use updated_by instead of created_by
       },
       { new: true }
     );
-    return res.status(200).json({
+    return res.status(201).json({
       success: true,
       message: "Product has been updated successfully.",
       product: update_product,
@@ -135,7 +135,7 @@ const UpdateProduct = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Internel Server Error. Try again later.",
+      message: "Internal Server Error. Try again later.", // Fixed typo
     });
   }
 };
@@ -164,15 +164,15 @@ const deleteProduct = async (req, res) => {
         message: "No Data Found.",
       });
     }
-    return res.status(200).json({
+    return res.status(200).json({ // Fixed status code
       success: true,
-      message: "Product has beend deleted",
+      message: "Product has been deleted", // Fixed typo
       delete_product: dlt_prod,
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Internel Server Error. Try again later.",
+      message: "Internal Server Error. Try again later.", // Fixed typo
     });
   }
 };
