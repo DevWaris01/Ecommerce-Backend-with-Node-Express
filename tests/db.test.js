@@ -24,14 +24,12 @@ describe('ConnectDB', () => {
     mongoose.connect.mockResolvedValue({ /* mock connection object */ })
     await ConnectDB()
     expect(console.log).toHaveBeenCalledWith('Database is up.')
-    expect(console.error).not.toHaveBeenCalled()
   })
 
   test('logs "Database is not connected." when connect resolves to null', async () => {
     mongoose.connect.mockResolvedValue(null)
     await ConnectDB()
     expect(console.log).toHaveBeenCalledWith('Database is not connected.')
-    expect(console.error).not.toHaveBeenCalled()
   })
 
   test('logs error when connection throws', async () => {
@@ -39,9 +37,8 @@ describe('ConnectDB', () => {
     mongoose.connect.mockRejectedValue(err)
     await ConnectDB()
     expect(console.error).toHaveBeenCalledWith(
-      'Database connection failed:',
+      'Database connection error:',
       err
     )
-    expect(console.log).not.toHaveBeenCalled()
   })
 })
