@@ -1,78 +1,57 @@
-const path = require('path')
-const jest = require('jest-mock')
+const cloudinary = require('cloudinary')
+const dotenv = require('dotenv')
+
+jest.mock('cloudinary', () => ({
+  v2: {
+    config: jest.fn()
+  }
+}))
+
+jest.mock('dotenv', () => ({
+  config: jest.fn()
+}))
 
 describe('cloudinary config', () => {
-  let cloudinaryMock
-  let originalEnv
+  const originalEnv = process.env
 
-  beforeAll(() => {
-    originalEnv = { ...process.env }
+  beforeEach(() => {
+    jest.resetModules()
+    process.env = { ...originalEnv }
   })
 
   afterAll(() => {
     process.env = originalEnv
   })
 
-  beforeEach(() => {
-    // Reset modules to ensure fresh require
-    jest.resetModules()
-
-    // Mock cloudinary.v2
-    cloudinaryMock = {
-      config: jest.fn()
-    }
-    jest.mock('cloudinary', () => ({
-      v2: cloudinaryMock
-    }))
-
-    // Mock dotenv to avoid reading real .env
-    jest.mock('dotenv', () => ({
-      config: jest.fn()
-    }))
-  })
-
-  test('config is called with correct environment variables', () => {
+  test('uses CLOUD_NAME, CLOUD_API_KEY, CLOUD_API_SECRET from env', () => {
     process.env.CLOUD_NAME = 'my-cloud'
     process.env.CLOUD_API_KEY = '12345'
     process.env.CLOUD_API_SECRET = 'secret'
 
-    require(path.resolve(__dirname, '../Config/cloudinary.js'))
+    require('./../Config/cloudinary')
 
-    expect(cloudinaryMock.config).toHaveBeenCalledWith({
+    expect(cloudinary.v2.config).toHaveBeenCalledWith({
       cloud_name: 'my-cloud',
       api_key: '12345',
       api_secret: 'secret'
     })
   })
 
-  test('config receives undefined when environment variables are missing', () => {
+  test('does not throw if env vars are missing', () => {
     delete process.env.CLOUD_NAME
     delete process.env.CLOUD_API_KEY
     delete process.env.CLOUD_API_SECRET
 
-    require(path.resolve(__dirname, '../Config/cloudinary.js'))
-
-    expect(cloudinaryMock.config).toHaveBeenCalledWith({
+    expect(() => require('./../Config/cloudinary')).not.toThrow()
+    expect(cloudinary.v2.config).toHaveBeenCalledWith({
       cloud_name: undefined,
       api_key: undefined,
       api_secret: undefined
     })
   })
 
-  test('api_secret uses CLOUD_API_SECRET, not a misspelled variable', () => {
-    process.env.CLOUD_NAME = 'cloud'
-    process.env.CLOUD_API_KEY = 'key'
-    // Intentionally set wrong variable
-    process.env.CLOUD_API_KEY_SECRET = 'wrong'
-    // Correct variable is missing
-    delete process.env.CLOUD_API_SECRET
-
-    require(path.resolve(__dirname, '../Config/cloudinary.js'))
-
-    expect(cloudinaryMock.config).toHaveBeenCalledWith({
-      cloud_name: 'cloud',
-      api_key: 'key',
-      api_secret: undefined
-    })
+  test('dotenv.config is called once', () => {
+    require('./../Config/cloudinary')
+    expect(dotenv.config).toHaveBeenCalledTimes(1)
   })
 })

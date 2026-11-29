@@ -7,38 +7,44 @@ jest.mock('mongoose', () => ({
 
 describe('ConnectDB', () => {
   const originalEnv = process.env
+  const originalExit = process.exit
+  const originalLog = console.log
+  const originalError = console.error
 
   beforeEach(() => {
-    jest.resetModules()
     process.env = { ...originalEnv, DATABASE_URI: 'mongodb://test' }
-    jest.spyOn(console, 'log').mockImplementation(() => {})
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    process.exit = jest.fn()
+    console.log = jest.fn()
+    console.error = jest.fn()
+    jest.clearAllMocks()
   })
 
-  afterEach(() => {
+  afterAll(() => {
     process.env = originalEnv
-    jest.restoreAllMocks()
+    process.exit = originalExit
+    console.log = originalLog
+    console.error = originalError
   })
 
-  test('logs "Database is up." when connection succeeds', async () => {
-    mongoose.connect.mockResolvedValue({ /* mock connection object */ })
+  test('logs success message when connection succeeds', async () => {
+    mongoose.connect.mockResolvedValue({ connection: {} })
     await ConnectDB()
     expect(console.log).toHaveBeenCalledWith('Database is up.')
+    expect(process.exit).not.toHaveBeenCalled()
   })
 
-  test('logs "Database is not connected." when connect resolves to null', async () => {
+  test('logs failure message when connection returns null', async () => {
     mongoose.connect.mockResolvedValue(null)
     await ConnectDB()
     expect(console.log).toHaveBeenCalledWith('Database is not connected.')
+    expect(process.exit).not.toHaveBeenCalled()
   })
 
-  test('logs error when connection throws', async () => {
+  test('exits process on connection error', async () => {
     const err = new Error('connection failed')
     mongoose.connect.mockRejectedValue(err)
     await ConnectDB()
-    expect(console.error).toHaveBeenCalledWith(
-      'Database connection error:',
-      err
-    )
+    expect(console.error).toHaveBeenCalledWith('Database connection error:', err)
+    expect(process.exit).toHaveBeenCalledWith(1)
   })
 })

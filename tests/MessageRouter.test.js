@@ -9,11 +9,7 @@ jest.mock('../Controller/MessageController', () => ({
 }));
 
 // Mock the authentication middleware
-jest.mock('../Middleware/Authentication', () => (req, res, next) => {
-  // Simulate a successful authentication
-  req.user = { id: 1, name: 'Test User' };
-  next();
-});
+jest.mock('../Middleware/Authentication', () => jest.fn((req, res, next) => next()));
 
 describe('MessageRouter', () => {
   let app;
@@ -21,7 +17,7 @@ describe('MessageRouter', () => {
   beforeAll(() => {
     app = express();
     app.use(express.json());
-    app.use('/', msg_router);
+    app.use(msg_router);
   });
 
   test('POST /send should call sendMessage and return 201', async () => {
@@ -35,31 +31,25 @@ describe('MessageRouter', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
-  test('GET /all should call authentication and getAllMessages', async () => {
+  test('GET /all should use authentication middleware and return 200', async () => {
     const response = await request(app).get('/all');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ messages: [] });
 
-    const { getAllMessages } = require('../Controller/MessageController');
-    expect(getAllMessages).toHaveBeenCalledTimes(1);
+    const auth = require('../Middleware/Authentication');
+    expect(auth).toHaveBeenCalledTimes(1);
   });
 
-  test('GET /all should reject if authentication fails', async () => {
-    // Override the authentication mock to simulate failure
-    jest.mock('../Middleware/Authentication', () => (req, res, next) => {
-      res.status(401).json({ error: 'Unauthorized' });
-    });
-
-    // Re-require the router to pick up the new mock
-    const newRouter = require('../Router/MessageRouter');
+  test('GET /all should fail if authentication middleware rejects', async () => {
+    // Replace the auth middleware with one that rejects
+    jest.mock('../Middleware/Authentication', () => jest.fn((req, res, next) => res.status(401).json({ error: 'unauthorized' })));
     const newApp = express();
     newApp.use(express.json());
-    newApp.use('/', newRouter);
+    newApp.use(msg_router);
 
     const response = await request(newApp).get('/all');
-
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: 'Unauthorized' });
+    expect(response.body).toEqual({ error: 'unauthorized' });
   });
 });

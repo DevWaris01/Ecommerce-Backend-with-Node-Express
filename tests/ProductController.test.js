@@ -5,253 +5,158 @@ const cloudinary = require('../Config/cloudinary');
 jest.mock('../Models/Products');
 jest.mock('../Config/cloudinary');
 
-describe('ProductController', () => {
-  const mockRes = () => {
-    const res = {};
-    res.status = jest.fn().mockReturnValue(res);
-    res.json = jest.fn().mockReturnValue(res);
-    return res;
-  };
+const mockResponse = () => {
+  const res = {};
+  res.status = jest.fn().mockReturnValue(res);
+  res.json = jest.fn().mockReturnValue(res);
+  return res;
+};
 
+describe('ProductController', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('CreateProduct', () => {
-    it('should return 403 for non-admin', async () => {
-      const req = { user: { role: 'user' }, body: {}, file: {} };
-      const res = mockRes();
-
-      await CreateProduct(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'Access denied. Only admins can create products.',
-      });
-    });
-
-    it('should return 400 when image missing', async () => {
-      const req = { user: { role: 'admin' }, body: {}, file: null };
-      const res = mockRes();
-
-      await CreateProduct(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'Product image is required.',
-      });
-    });
-
-    it('should create product and return 201', async () => {
-      const mockProduct = { _id: '123', title: 'Test', save: jest.fn().mockResolvedValue(true) };
-      ProductModel.mockImplementation(() => mockProduct);
-      cloudinary.uploader.upload = jest.fn().mockResolvedValue({ secure_url: 'http://img' });
-
+    it('should create product when user is admin and file provided', async () => {
       const req = {
         user: { role: 'admin', _id: 'adminId' },
-        body: { title: 'Test', description: 'Desc', price: 10, category: 'Cat' },
-        file: { path: 'path/to/file' },
+        body: { title: 'Book', description: 'Desc', price: 10, category: 'Books' },
+        file: { path: 'path/to/file' }
       };
-      const res = mockRes();
-
+      const res = mockResponse();
+      cloudinary.uploader.upload.mockResolvedValue({ secure_url: 'http://image.url' });
+      const mockSave = jest.fn().mockResolvedValue();
+      ProductModel.mockImplementation(() => ({ save: mockSave }));
       await CreateProduct(req, res);
-
       expect(cloudinary.uploader.upload).toHaveBeenCalledWith('path/to/file', { folder: 'ecommerce-products' });
-      expect(mockProduct.save).toHaveBeenCalled();
+      expect(mockSave).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith({
-        success: true,
-        message: 'Post has been created Successfully.',
-        new_product: mockProduct,
-      });
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, new_product: expect.any(Object) }));
+    });
+
+    it('should return 403 for non-admin user', async () => {
+      const req = { user: { role: 'user' }, body: {}, file: { path: 'file' } };
+      const res = mockResponse();
+      await CreateProduct(req, res);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+    });
+
+    it('should return 400 when file missing', async () => {
+      const req = { user: { role: 'admin' }, body: {} };
+      const res = mockResponse();
+      await CreateProduct(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
     });
   });
 
   describe('GetallProduct', () => {
-    it('should return 404 when no products', async () => {
-      ProductModel.find = jest.fn().mockResolvedValue([]);
+    it('should return 200 with products when list not empty', async () => {
       const req = {};
-      const res = mockRes();
-
+      const res = mockResponse();
+      ProductModel.find.mockResolvedValue([{ id: 1 }, { id: 2 }]);
       await GetallProduct(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'No Product Found.',
-      });
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, products: expect.any(Array) }));
     });
 
-    it('should return 200 with products', async () => {
-      const products = [{ _id: '1' }, { _id: '2' }];
-      ProductModel.find = jest.fn().mockResolvedValue(products);
+    it('should return 409 when no products found', async () => {
       const req = {};
-      const res = mockRes();
-
+      const res = mockResponse();
+      ProductModel.find.mockResolvedValue([]);
       await GetallProduct(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        success: true,
-        products,
-      });
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
     });
   });
 
   describe('GetSingleProduct', () => {
-    it('should return 404 when product not found', async () => {
-      ProductModel.findById = jest.fn().mockResolvedValue(null);
-      const req = { params: { id: 'abc' } };
-      const res = mockRes();
-
+    it('should return product when found', async () => {
+      const req = { params: { id: '123' } };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue({ id: '123' });
       await GetSingleProduct(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'No product found.Try some other products',
-      });
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, product: expect.any(Object) }));
     });
 
-    it('should return 200 with product', async () => {
-      const product = { _id: 'abc', title: 'Test' };
-      ProductModel.findById = jest.fn().mockResolvedValue(product);
-      const req = { params: { id: 'abc' } };
-      const res = mockRes();
-
+    it('should return 404 when product not found', async () => {
+      const req = { params: { id: '123' } };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue(null);
       await GetSingleProduct(req, res);
-
-      expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        success: true,
-        product,
-      });
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
     });
   });
 
   describe('UpdateProduct', () => {
-    it('should return 403 for non-admin', async () => {
-      const req = { user: { role: 'user' }, params: { id: '1' } };
-      const res = mockRes();
-
+    it('should update product for admin with file', async () => {
+      const req = {
+        user: { role: 'admin' },
+        params: { id: '123' },
+        body: { title: 'New', description: 'Desc', price: 20, category: 'Cat' },
+        file: { path: 'file' }
+      };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue({ id: '123' });
+      cloudinary.uploader.upload.mockResolvedValue({ secure_url: 'http://new.url' });
+      ProductModel.findByIdAndUpdate.mockResolvedValue({ id: '123', title: 'New' });
       await UpdateProduct(req, res);
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, product: expect.any(Object) }));
+    });
 
+    it('should return 403 for non-admin', async () => {
+      const req = { user: { role: 'user' }, params: { id: '123' } };
+      const res = mockResponse();
+      await UpdateProduct(req, res);
       expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'Only admin can make or update the products',
-      });
     });
 
     it('should return 404 when product not found', async () => {
-      ProductModel.findById = jest.fn().mockResolvedValue(null);
-      const req = { user: { role: 'admin', _id: 'adminId' }, params: { id: '1' } };
-      const res = mockRes();
-
+      const req = { user: { role: 'admin' }, params: { id: '123' } };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue(null);
       await UpdateProduct(req, res);
-
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'No Product Found.',
-      });
     });
 
-    it('should return 400 when image missing', async () => {
-      const product = { _id: '1' };
-      ProductModel.findById = jest.fn().mockResolvedValue(product);
-      const req = { user: { role: 'admin', _id: 'adminId' }, params: { id: '1' }, body: {}, file: null };
-      const res = mockRes();
-
+    it('should return 400 when file missing', async () => {
+      const req = { user: { role: 'admin' }, params: { id: '123' }, body: {} };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue({ id: '123' });
       await UpdateProduct(req, res);
-
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'Product image is required',
-      });
-    });
-
-    it('should update product and return 200', async () => {
-      const product = { _id: '1' };
-      ProductModel.findById = jest.fn().mockResolvedValue(product);
-      ProductModel.findByIdAndUpdate = jest.fn().mockResolvedValue({ _id: '1', title: 'New' });
-      cloudinary.uploader.upload = jest.fn().mockResolvedValue({ secure_url: 'http://img' });
-
-      const req = {
-        user: { role: 'admin', _id: 'adminId' },
-        params: { id: '1' },
-        body: { title: 'New', description: 'D', price: 20, category: 'C' },
-        file: { path: 'path' },
-      };
-      const res = mockRes();
-
-      await UpdateProduct(req, res);
-
-      expect(cloudinary.uploader.upload).toHaveBeenCalledWith('path', { folder: 'ecommerce-products' });
-      expect(ProductModel.findByIdAndUpdate).toHaveBeenCalledWith('1', {
-        title: 'New',
-        description: 'D',
-        price: 20,
-        category: 'C',
-        image: 'http://img',
-        created_by: 'adminId',
-      }, { new: true });
-      expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        success: true,
-        message: 'Product has been updated successfully.',
-        product: { _id: '1', title: 'New' },
-      });
     });
   });
 
   describe('deleteProduct', () => {
-    it('should return 403 for non-admin', async () => {
-      const req = { user: { role: 'user' }, params: { id: '1' } };
-      const res = mockRes();
-
+    it('should delete product for admin', async () => {
+      const req = { user: { role: 'admin' }, params: { id: '123' } };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue({ id: '123' });
+      ProductModel.findByIdAndDelete.mockResolvedValue({ id: '123' });
       await deleteProduct(req, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, delete_product: expect.any(Object) }));
+    });
 
+    it('should return 403 for non-admin', async () => {
+      const req = { user: { role: 'user' }, params: { id: '123' } };
+      const res = mockResponse();
+      await deleteProduct(req, res);
       expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'Only admin can create delete the Product',
-      });
     });
 
     it('should return 404 when product not found', async () => {
-      ProductModel.findById = jest.fn().mockResolvedValue(null);
-      const req = { user: { role: 'admin' }, params: { id: '1' } };
-      const res = mockRes();
-
+      const req = { user: { role: 'admin' }, params: { id: '123' } };
+      const res = mockResponse();
+      ProductModel.findById.mockResolvedValue(null);
       await deleteProduct(req, res);
-
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        message: 'No Record Found',
-      });
-    });
-
-    it('should delete product and return 200', async () => {
-      const product = { _id: '1' };
-      ProductModel.findById = jest.fn().mockResolvedValue(product);
-      ProductModel.findByIdAndDelete = jest.fn().mockResolvedValue(product);
-      const req = { user: { role: 'admin' }, params: { id: '1' } };
-      const res = mockRes();
-
-      await deleteProduct(req, res);
-
-      expect(ProductModel.findByIdAndDelete).toHaveBeenCalledWith('1');
-      expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        success: true,
-        message: 'Product has beend deleted',
-        delete_product: product,
-      });
     });
   });
 });

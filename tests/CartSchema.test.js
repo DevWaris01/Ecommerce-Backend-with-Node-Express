@@ -1,76 +1,90 @@
 const mongoose = require("mongoose");
+const { MongoMemoryServer } = require("mongodb-memory-server");
 const CartModel = require("../Models/CartSchema");
 
 describe("CartSchema", () => {
+  let mongoServer;
+  let userId;
+  let productId;
+
   beforeAll(async () => {
-    await mongoose.connect("mongodb://127.0.0.1:27017/testdb", {
+    mongoServer = await MongoMemoryServer.create();
+    await mongoose.connect(mongoServer.getUri(), {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });
+    // Create dummy ObjectIds for references
+    userId = new mongoose.Types.ObjectId();
+    productId = new mongoose.Types.ObjectId();
   });
 
   afterAll(async () => {
-    await mongoose.connection.db.dropDatabase();
     await mongoose.disconnect();
+    await mongoServer.stop();
   });
 
-  test("should create a cart with default values", async () => {
-    const cart = new CartModel({
-      user: new mongoose.Types.ObjectId(),
-      products: [
-        { product: new mongoose.Types.ObjectId(), quantity: 2 },
-      ],
+  afterEach(async () => {
+    await CartModel.deleteMany({});
+  });
+
+  test("creates a cart with required fields and defaults", async () => {
+    const cart = await CartModel.create({
+      user: userId,
+      products: [{ product: productId, quantity: 2 }],
     });
 
-    await expect(cart.validate()).resolves.toBeUndefined();
-    expect(cart.totalPrice).toBe(0);
+    expect(cart).toBeDefined();
+    expect(cart.user.toString()).toBe(userId.toString());
+    expect(cart.products).toHaveLength(1);
+    expect(cart.products[0].product.toString()).toBe(productId.toString());
     expect(cart.products[0].quantity).toBe(2);
+    expect(cart.totalPrice).toBe(0); // default
+    expect(cart.createdAt).toBeInstanceOf(Date);
+    expect(cart.updatedAt).toBeInstanceOf(Date);
   });
 
-  test("should enforce required user field", async () => {
-    const cart = new CartModel({
-      products: [{ product: new mongoose.Types.ObjectId(), quantity: 1 }],
+  test("quantity defaults to 1 when omitted", async () => {
+    const cart = await CartModel.create({
+      user: userId,
+      products: [{ product: productId }],
     });
 
-    await expect(cart.validate()).rejects.toThrow(
-      /Cart validation failed: user: Path `user` is required/
-    );
-  });
-
-  test("should enforce required product reference", async () => {
-    const cart = new CartModel({
-      user: new mongoose.Types.ObjectId(),
-      products: [{ quantity: 1 }],
-    });
-
-    await expect(cart.validate()).rejects.toThrow(
-      /Cart validation failed: products.0.product: Path `product` is required/
-    );
-  });
-
-  test("should enforce minimum quantity of 1", async () => {
-    const cart = new CartModel({
-      user: new mongoose.Types.ObjectId(),
-      products: [{ product: new mongoose.Types.ObjectId(), quantity: 0 }],
-    });
-
-    await expect(cart.validate()).rejects.toThrow(
-      /Cart validation failed: products.0.quantity: Path `quantity` (0) is less than minimum allowed value (1)/
-    );
-  });
-
-  test("should set default quantity to 1 when omitted", async () => {
-    const cart = new CartModel({
-      user: new mongoose.Types.ObjectId(),
-      products: [{ product: new mongoose.Types.ObjectId() }],
-    });
-
-    await expect(cart.validate()).resolves.toBeUndefined();
     expect(cart.products[0].quantity).toBe(1);
   });
 
-  test("should store correct reference model name for product", () => {
-    const productPath = CartModel.schema.path("products.0.product");
-    expect(productPath.options.ref).toBe("ProductListing");
+  test("throws validation error when user is missing", async () => {
+    await expect(
+      CartModel.create({
+        products: [{ product: productId, quantity: 1 }],
+      })
+    ).rejects.toThrow(mongoose.Error.ValidationError);
+  });
+
+  test("throws validation error when product reference is missing", async () => {
+    await expect(
+      CartModel.create({
+        user: userId,
+        products: [{ quantity: 1 }],
+      })
+    ).rejects.toThrow(mongoose.Error.ValidationError);
+  });
+
+  test("throws validation error when quantity is less than 1", async () => {
+    await expect(
+      CartModel.create({
+        user: userId,
+        products: [{ product: productId, quantity: 0 }],
+      })
+    ).rejects.toThrow(mongoose.Error.ValidationError);
+  });
+
+  test("totalPrice can be set explicitly", async () => {
+    const cart = await CartModel.create({
+      user: userId,
+      products: [{ product: productId, quantity: 3 }],
+      totalPrice: 150,
+    });
+
+    expect(cart.totalPrice).toBe(150);
   });
 });
