@@ -34,12 +34,12 @@ const sendMessage = async (req, res) => {
 
 const getAllMessages = async (req, res) => {
   try {
-    const role = req.user.role
-    if (role !== "admin"){
-      return res.staus(403).json({
-        success:false,
-        message:"Only admin can acess the message."
-      })
+    const role = req.user.role;
+    if (role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only admin can access the message.",
+      });
     }
     const messages = await MessageModel.find().sort({ createdAt: -1 });
     res.status(200).json({

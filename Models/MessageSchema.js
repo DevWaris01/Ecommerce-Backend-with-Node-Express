@@ -9,6 +9,7 @@ const messageSchema = new mongoose.Schema({
   email: {
     type: String,
     required: [true, "Email is required"],
+    match: [/.+@.+\..+/, "Please fill a valid email address"],
   },
   subject: {
     type: String,

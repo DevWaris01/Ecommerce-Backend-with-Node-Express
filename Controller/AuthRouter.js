@@ -6,16 +6,16 @@ const jwt = require('jsonwebtoken')
 const Signup = async(req,res)=>{
     try {
         const {name,email,password,role} = req.body
-    const finduser = await UserModel.findOne({email})
-    if(finduser){
-        return res.status(409).json({
-            success:false,
-            message : "User already found.Login now"
-        })
+        const finduser = await UserModel.findOne({email})
+        if(finduser){
+            return res.status(409).json({
+                success:false,
+                message : "User already found.Login now"
+            })
         }
         const hash_pass = await bcrypt.hash(password,10)
         const newuser = new UserModel({name,email,password:hash_pass,role})
-        newuser.save();
+        await newuser.save();
         return res.status(201).json({
             success:true,
             message:"User Created Successfully."
@@ -50,15 +50,15 @@ const Login = async(req,res)=>{
             process.env.JWT_SECRET,
             { expiresIn: "24h" }
         )
-        return res.status(201).json({
+        return res.status(200).json({
             success:true,
             token,
-            "email" : find_user.name,
+            "email" : find_user.email,
         })
     }catch(error) {
         return res.status(500).json({
             success:false,
-            message : "Internel Server Error. Try again later"
+            message : "Internal Server Error. Try again later"
         })
         
     }

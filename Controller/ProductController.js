@@ -1,5 +1,4 @@
 const dotenv = require("dotenv").config();
-const bcrypt = require("bcrypt");
 const authentication = require("../Middleware/Authentication");
 const { ProductModel } = require("../Models/Products");
 const cloudinary = require("../Config/cloudinary");
@@ -32,7 +31,7 @@ const CreateProduct = async (req, res) => {
       image: result.secure_url,
       created_by: req.user._id,
     });
-    Product.save();
+    await Product.save();
     return res.status(201).json({
       success: true,
       message: "Post has been created Successfully.",
@@ -49,13 +48,13 @@ const CreateProduct = async (req, res) => {
 const GetallProduct = async (req, res) => {
   try {
     const all_products = await ProductModel.find();
-    if (!all_products) {
-      return res.status(409).json({
+    if (!all_products || all_products.length === 0) {
+      return res.status(404).json({
         success: false,
         message: "No Product Found.",
       });
     }
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
       products: all_products,
     });
@@ -109,6 +108,7 @@ const UpdateProduct = async (req, res) => {
     const { title, description, price, category } = req.body;
     if (!req.file) {
       return res.status(400).json({
+        success: false,
         message: "Product image is required",
       });
     }
@@ -127,7 +127,7 @@ const UpdateProduct = async (req, res) => {
       },
       { new: true }
     );
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
       message: "Product has been updated successfully.",
       product: update_product,
@@ -164,7 +164,7 @@ const deleteProduct = async (req, res) => {
         message: "No Data Found.",
       });
     }
-    return res.status(201).json({
+    return res.status(200).json({
       success: true,
       message: "Product has beend deleted",
       delete_product: dlt_prod,
@@ -176,4 +176,4 @@ const deleteProduct = async (req, res) => {
     });
   }
 };
-module.exports = {CreateProduct,GetallProduct,GetSingleProduct,UpdateProduct,deleteProduct}
+module.exports = { CreateProduct, GetallProduct, GetSingleProduct, UpdateProduct, deleteProduct };
